@@ -119,6 +119,13 @@ function mathInline(state, silent) {
   }
 
   if (src[start] === "$" && src[start + 1] === "$") return false;
+  // The first `$` of a mid-line `$$...$$` run is left in `state.pending` by the
+  // fallback; refusing the second one keeps such runs literal instead of
+  // rendering `$` + inline math + `$`. A closing `$` of the previous formula is
+  // already consumed into its token, so `$a$$b$` still parses as two formulas.
+  if (src[start] === "$" && start > 0 && src[start - 1] === "$" && state.pending.endsWith("$")) {
+    return false;
+  }
   const first = src[start + openLen];
   if (!first || /\s/.test(first)) return false;
 
@@ -442,6 +449,9 @@ md.validateLink = (url) => {
 };
 
 md.inline.ruler.before("escape", "markdown_element", markdownElementInline);
+// Inline math must run before "escape" so `\(...\)` is not swallowed as an
+// escaped paren; without this registration `$x=1$` renders as literal text.
+md.inline.ruler.before("escape", "math_inline", mathInline);
 
 md.renderer.rules.markdown_element = (tokens, index, options, env) => {
   const token = tokens[index];

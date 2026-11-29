@@ -1,6 +1,6 @@
 {
   "name": "moread",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "墨阅 MoRead — 一款专注、优雅的 Markdown 阅读与编辑器",
   "main": "src/main/main.js",
   "author": "MoRead",

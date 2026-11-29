@@ -287,4 +287,35 @@
 - 文档同步：`README`（功能表 + 产物版本）、`docs/项目说明.md`（IPC 列表加 `app:check-update`）、`Agent.md`（版本表、发布顺序要求）。
 - 验证：新增 `scripts/test-update-check.js` 并接入 `npm test`（tag 解析、版本比较、产物挑选、地址拼接、恶意地址注入、畸形输入、平台隔离共 11 组断言）；对真实 release 冒烟：`gh-proxy.com` 827ms 返回 `v1.0.3`，win32 挑到 `MoRead-Setup-1.0.3.exe`、android 挑到 `MoRead-Android-1.1.0.apk`。
 
+## 行内公式渲染修复与 v1.2.1
+
+- 根因：`src/renderer/markdown.js` 里 `mathInline()` 解析函数和 `math_inline` 渲染规则都在，
+  但**从未注册**到 `md.inline.ruler`（`md.inline.ruler.before("escape", "math_inline", mathInline)`
+  这一行缺失）。于是 `$x=1$`、`\(a+b\)` 全部按字面输出，只有块级 `$$`（`mathBlock`）正常，
+  表现为阅读 / 分栏 / 可视化模式里公式显示成 `$x=1$`。
+- 修复：
+  - 在 `escape` 之前注册 `math_inline`。必须在 `escape` 之前，否则 `\(...\)` 会先被转义规则
+    当成字面的 `(` 吃掉。
+  - `mathInline` 补一条防护：行中 `$$...$$` 的第一个 `$` 会被兜底文本吞掉，第二个 `$` 若仍当
+    开符，就会渲染成「`$` + 行内公式 + `$`」。现在只要**前一个字符是留在 `state.pending` 里的
+    字面 `$`** 就不开公式，`$$...$$` 保持字面（块级写法仍要求 `$$` 起行）；上一段公式已经
+    吃掉的收尾 `$` 不算，所以 `$a$$b$` 仍解析成两个公式。
+- 验证：
+  - 渲染断言：esbuild 把 `markdown.js` 打成 CJS（`dompurify` 换桩）后跑 18 组用例，全部通过：
+    中文混排（`令 $x=1$:`）、整行、相邻两式、表格、粗体、引用、列表、标题、链接文字、
+    一行多公式都产出 `.math-inline`；`\$5`、`` `$not math$` ``、`a $ b $ c`、行中 `$$...$$`
+    保持字面且没有多余 `$`；`$$` 多行/单行块级仍是 `.math-block`。
+  - 开发窗口（`scripts/start-dev.ps1 -SkipBuild -File tmp\math-test\sample.md -DebugPort 9223
+    -UserDataDir tmp\profile-math`）：CDP 读到 `#preview` 内 5 个 `.math-inline`，截图
+    `tmp/math-test/after-fix.png` 中「三、第（1）问 / 令 $x=1$:」显示为 `x = 1`，块级积分与
+    表格里的 `$x > 0$` 正常。
+- 注意：行中的 `\[...\]` 仍按**行内**公式渲染（`mathInline` 的历史行为），只有 `\[` 起行时走
+  块级；这次没有改动该行为。
+- 版本与打包（v1.2.1）：`package.json` / `package-lock.json` 升到 `1.2.1`（lock 的 `license`
+  顺手改回 `GPL-3.0-only`，与 `LICENSE` 一致）；`android/app/build.gradle` 升到
+  `versionCode 13` / `versionName "1.2.1"`。
+- 文档同步：`README.md` 产物名、`docs/项目说明.md` §1 当前状态与 §11 产物表、`Agent.md`
+  版本表；顺手修掉 §1 里「本仓库不是 git 仓库」这条过期说明。
+
+
 

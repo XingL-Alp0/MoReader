@@ -24,8 +24,8 @@
 
 | 位置 | 字段 | 记录值 |
 | --- | --- | --- |
-| `package.json` | `version` | `1.2.0` |
-| `android/app/build.gradle` | `versionName` / `versionCode` | `1.2.0` / `12` |
+| `package.json` | `version` | `1.2.1` |
+| `android/app/build.gradle` | `versionName` / `versionCode` | `1.2.1` / `13` |
 | `plugins/moread-office/plugin.json` | `version` | `1.1.0` |
 | `plugins/moread-dividers/plugin.json` | `version` | `1.0.0` |
 | `plugins/moread-sample/plugin.json` | `version` | `1.0.0` |
