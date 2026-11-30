@@ -39,7 +39,12 @@ const DEFAULTS = {
   activeThemePack: '',
   disabledPlugins: [],
   trustedButtons: [],
-  guidesSeeded: false
+  guidesSeeded: false,
+  updateSource: 'ghproxy',
+  updateRepo: '',
+  updateProxy: '',
+  marketRepo: '',
+  marketProxy: 'https://gh-proxy.com/'
 };
 
 class Store {

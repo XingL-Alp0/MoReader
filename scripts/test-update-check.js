@@ -12,7 +12,10 @@ const {
   compareVersions,
   pickAsset,
   buildDownloadUrls,
-  normalizeRelease
+  normalizeRelease,
+  normalizeRepo,
+  normalizeProxy,
+  normalizeSource
 } = require('../src/shared/update-check');
 
 function releaseFixture(overrides = {}) {
@@ -111,5 +114,43 @@ assert.equal(normalizeRelease(releaseFixture(), '1.0.0', 'linux').assetName, '')
 
 // 11. Android 平台不会挑到 Windows 安装包
 assert.equal(normalizeRelease(releaseFixture(), '1.0.3', 'android').assetName, 'MoRead-Android-1.2.0.apk');
+
+// 12. 更新源：直连只有一条，自定义仓库 / 代理都能解析
+assert.equal(normalizeSource('github'), 'github');
+assert.equal(normalizeSource('ghproxy'), 'ghproxy');
+assert.equal(normalizeSource('custom'), 'custom');
+assert.equal(normalizeSource('nope'), 'ghproxy');
+assert.equal(normalizeRepo('XingL-Alp0/MoReader'), 'XingL-Alp0/MoReader');
+assert.equal(normalizeRepo('https://github.com/XingL-Alp0/MoReader.git'), 'XingL-Alp0/MoReader');
+assert.equal(normalizeRepo('github.com/XingL-Alp0/MoReader/releases'), 'XingL-Alp0/MoReader');
+assert.equal(normalizeRepo('owner/repo/extra'), '');
+assert.equal(normalizeRepo('../../evil'), '');
+assert.equal(normalizeRepo(''), '');
+assert.equal(normalizeProxy('gh-proxy.com'), 'https://gh-proxy.com/');
+assert.equal(normalizeProxy('https://mirror.example.com/gh/'), 'https://mirror.example.com/gh/');
+assert.equal(normalizeProxy('file:///etc'), '');
+assert.equal(normalizeProxy('https://user:pw@host/'), '');
+
+const githubOnly = apiCandidates({ source: 'github' });
+assert.equal(githubOnly.length, 1);
+assert.ok(githubOnly[0].startsWith('https://api.github.com/'));
+const customPool = apiCandidates({
+  source: 'custom',
+  repo: 'someone/fork',
+  proxy: 'https://mirror.example.com/'
+});
+assert.equal(customPool.length, 2);
+assert.ok(customPool[0].startsWith('https://mirror.example.com/https://api.github.com/repos/someone/fork/'));
+assert.ok(customPool[1].includes('/repos/someone/fork/releases/latest'));
+
+// 13. 自定义仓库 + 直连源：页面与下载地址都指向该仓库
+const forkRelease = normalizeRelease(releaseFixture(), '1.0.3', 'win32', {
+  source: 'github',
+  repo: 'someone/fork'
+});
+assert.ok(forkRelease.downloadUrl.startsWith('https://github.com/someone/fork/releases/download/'));
+assert.equal(forkRelease.pageUrl, 'https://github.com/someone/fork/releases/tag/v1.2.0');
+assert.equal(forkRelease.repo, 'someone/fork');
+assert.equal(forkRelease.source, 'github');
 
 console.log('update check tests passed');

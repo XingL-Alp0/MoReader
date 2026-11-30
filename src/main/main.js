@@ -12,7 +12,23 @@ const { PluginManager } = require('./plugins');
 const { writeZip, readZip } = require('./zip');
 const { docxToMarkdown } = require('./docx');
 const associations = require('./associations');
-const { apiCandidates, normalizeRelease } = require('../shared/update-check');
+const {
+  apiCandidates,
+  normalizeRelease,
+  normalizeRepo,
+  normalizeProxy,
+  normalizeSource,
+  DEFAULT_PROXY,
+  SOURCE_GHPROXY
+} = require('../shared/update-check');
+const {
+  OFFICIAL_REPO,
+  marketApiUrls,
+  normalizeMarketList,
+  marketDownloadUrls,
+  parseMarketTag
+} = require('../shared/market');
+const { fetchJson, downloadToFile, pruneDirectory } = require('./remote');
 
 const APP_NAME = '墨阅 MoRead';
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -242,37 +258,72 @@ function isSafeExternal(url) {
    渲染层受 CSP `connect-src 'self'` 限制，所以网络请求必须放在主进程。 */
 const UPDATE_TIMEOUT_MS = 8000;
 
-async function fetchJsonWithTimeout(url, timeoutMs = UPDATE_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'MoRead-UpdateCheck'
-      }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
+/**
+ * 把渲染层传来的更新参数收敛成可信的白名单结构：
+ * 只接受 source / repo / proxy 三个字符串，其余一律忽略。
+ */
+function updateRequest(options) {
+  const payload = options && typeof options === 'object' ? options : {};
+  const source = normalizeSource(payload.source);
+  const repo = normalizeRepo(payload.repo);
+  const proxy = normalizeProxy(payload.proxy);
+  return { source, repo, proxy };
 }
 
-/** 依次尝试代理与直连，任一成功即返回；全部失败时给出最后一次错误。 */
-async function checkForUpdates() {
+/** 依次尝试所选更新源的候选地址，任一成功即返回；全部失败时给出最后一次错误。 */
+async function checkForUpdates(options) {
   const currentVersion = app.getVersion();
+  const request = updateRequest(options);
   let lastError = '';
-  for (const url of apiCandidates()) {
+  for (const url of apiCandidates(request)) {
     try {
-      const release = await fetchJsonWithTimeout(url);
-      return normalizeRelease(release, currentVersion, process.platform);
+      const release = await fetchJson([url], { timeoutMs: UPDATE_TIMEOUT_MS });
+      return normalizeRelease(release, currentVersion, process.platform, request);
     } catch (error) {
       lastError = error?.name === 'AbortError' ? '请求超时' : error?.message || String(error);
     }
   }
-  return { ok: false, currentVersion, error: lastError || '无法连接更新服务' };
+  return {
+    ok: false,
+    currentVersion,
+    source: request.source,
+    repo: request.repo,
+    error: lastError || '无法连接更新服务'
+  };
+}
+
+/** 市场下载缓存目录：安装包用完即弃，超过 7 天自动清理。 */
+function marketCacheDir() {
+  return path.join(app.getPath('userData'), 'market-cache');
+}
+
+/**
+ * 市场列表只读取 Releases 元数据；repo 允许用户换成其他仓库。
+ * 与检查更新一样只接受白名单参数，拼地址全部用 shared/market 的校验结果。
+ */
+async function listMarket(options) {
+  const payload = options && typeof options === 'object' ? options : {};
+  const source = normalizeSource(payload.source);
+  const repo = normalizeRepo(payload.repo) || OFFICIAL_REPO;
+  const proxy =
+    normalizeProxy(payload.proxy) || (source === SOURCE_GHPROXY ? DEFAULT_PROXY : '');
+  try {
+    const releases = await fetchJson(marketApiUrls({ repo, source, proxy }), {
+      headers: { 'User-Agent': 'MoRead-Market' }
+    });
+    const normalized = normalizeMarketList(releases, { repo, source, proxy });
+    return { ...normalized, repo, source, proxy };
+  } catch (error) {
+    return {
+      ok: false,
+      items: [],
+      skipped: 0,
+      repo,
+      source,
+      proxy,
+      error: error?.message || String(error)
+    };
+  }
 }
 
 async function bootstrap() {
@@ -460,7 +511,57 @@ function registerIpc() {
     documents: app.getPath('documents')
   }));
 
-  ipcMain.handle('app:check-update', () => checkForUpdates());
+  ipcMain.handle('app:check-update', (_event, options) => checkForUpdates(options));
+
+  ipcMain.handle('market:list', (_event, options) => listMarket(options));
+
+  /* 市场安装：先按 tag/产物名重新拼下载地址（不信任渲染层的 URL），下载到
+     用户数据目录下的缓存，再复用已有的插件安装 / 主题包导入逻辑。 */
+  ipcMain.handle('market:install', async (_event, payload = {}) => {
+    const request = payload && typeof payload === 'object' ? payload : {};
+    const parsedTag = parseMarketTag(request.tag);
+    if (!parsedTag) throw new Error('市场条目的 tag 无法识别');
+    const repo = normalizeRepo(request.repo) || OFFICIAL_REPO;
+    const source = normalizeSource(request.source);
+    const proxy = normalizeProxy(request.proxy);
+    const assetName = String(request.assetName || '');
+    const urls = marketDownloadUrls(repo, parsedTag.tag, assetName, { source, proxy });
+    if (!urls) throw new Error('市场条目的安装包名称无效');
+
+    const cacheDir = marketCacheDir();
+    await pruneDirectory(cacheDir);
+    const file = await downloadToFile(urls.candidates, {
+      directory: cacheDir,
+      fileName: assetName
+    });
+
+    if (parsedTag.kind === 'plugin') {
+      if (!pluginManager) throw new Error('插件系统尚未就绪');
+      const result = await pluginManager.installFromZip(file.path, {
+        overwrite: Boolean(request.overwrite)
+      });
+      if (result.conflict) return { ...result, kind: 'plugin', filePath: file.path };
+      await pluginManager.refresh();
+      return {
+        ...result,
+        kind: 'plugin',
+        tag: parsedTag.tag,
+        repo,
+        filePath: file.path,
+        list: pluginManager.list()
+      };
+    }
+
+    // 主题包由渲染层校验并写入主题包库；主进程只负责把 ZIP 取回本地。
+    return {
+      kind: 'themepack',
+      tag: parsedTag.tag,
+      repo,
+      assetName,
+      filePath: file.path,
+      size: file.size
+    };
+  });
 
   ipcMain.handle('app:renderer-ready', () => {
     rendererReady = true;

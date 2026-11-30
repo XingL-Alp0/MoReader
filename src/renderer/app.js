@@ -305,7 +305,38 @@ const dom = {
   pluginElementTitle: $("#pluginElementTitle"),
   pluginElementPlugin: $("#pluginElementPlugin"),
   pluginElementSyntax: $("#pluginElementSyntax"),
-  pluginElementInsertBtn: $("#pluginElementInsertBtn")
+  pluginElementInsertBtn: $("#pluginElementInsertBtn"),
+  updateDialog: $("#updateDialog"),
+  updateSources: $("#updateSources"),
+  updateCustom: $("#updateCustom"),
+  updateRepo: $("#updateRepo"),
+  updateProxy: $("#updateProxy"),
+  updateStatus: $("#updateStatus"),
+  updateResult: $("#updateResult"),
+  updateCurrentVersion: $("#updateCurrentVersion"),
+  updateFrom: $("#updateFrom"),
+  updateTo: $("#updateTo"),
+  updateFlag: $("#updateFlag"),
+  updatePublished: $("#updatePublished"),
+  updateAsset: $("#updateAsset"),
+  updateSourceLabel: $("#updateSourceLabel"),
+  updateNotes: $("#updateNotes"),
+  updateDownloadBtn: $("#updateDownloadBtn"),
+  updatePageBtn: $("#updatePageBtn"),
+  updateCopyBtn: $("#updateCopyBtn"),
+  updateRecheckBtn: $("#updateRecheckBtn"),
+  aboutCheckUpdateBtn: $("#aboutCheckUpdateBtn"),
+  openMarketBtn: $("#openMarketBtn"),
+  openThemeMarketBtn: $("#openThemeMarketBtn"),
+  marketDialog: $("#marketDialog"),
+  marketSearch: $("#marketSearch"),
+  marketFilter: $("#marketFilter"),
+  marketRepo: $("#marketRepo"),
+  marketProxyToggle: $("#marketProxyToggle"),
+  marketRefreshBtn: $("#marketRefreshBtn"),
+  marketStatus: $("#marketStatus"),
+  marketList: $("#marketList"),
+  marketFootNote: $("#marketFootNote")
 };
 
 const state = {
@@ -340,6 +371,11 @@ const state = {
     customButtons: [],
     trustedButtons: [],
     guidesSeeded: false,
+    updateSource: "ghproxy",
+    updateRepo: "",
+    updateProxy: "",
+    marketRepo: "",
+    marketProxy: "https://gh-proxy.com/",
     uiHidden: []
   },
   appInfo: null,
@@ -9056,52 +9092,159 @@ function runAppAction(action) {
   if (action === "studio") $("#studioBtn").click();
   if (action === "help") $("#helpBtn").click();
   if (action === "settings") $("#settingsBtn").click();
-  if (action === "check-update") checkForUpdates();
+  if (action === "market") openMarket("all");
+  if (action === "check-update") openUpdateDialog();
+}
+
+/* -------------------------------------------------------------------------- */
+/* 检查更新（多源）                                                            */
+/* -------------------------------------------------------------------------- */
+
+const UPDATE_SOURCE_LABELS = {
+  ghproxy: "gh-proxy 加速",
+  github: "GitHub 源",
+  custom: "自定义源"
+};
+
+const updateState = {
+  source: "ghproxy",
+  loading: false,
+  result: null
+};
+
+function formatBytes(bytes) {
+  const size = Number(bytes) || 0;
+  if (size <= 0) return "未知大小";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function updateSourceLabel(source, repo) {
+  const label = UPDATE_SOURCE_LABELS[source] || UPDATE_SOURCE_LABELS.ghproxy;
+  return repo ? `${label} · ${repo}` : label;
+}
+
+function syncUpdateSourceUI() {
+  if (!dom.updateSources) return;
+  for (const button of dom.updateSources.querySelectorAll("button[data-update-source]")) {
+    const active = button.dataset.updateSource === updateState.source;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  if (dom.updateCustom) dom.updateCustom.hidden = updateState.source !== "custom";
+}
+
+function updateOptionsFromDialog() {
+  const options = { source: updateState.source, repo: "", proxy: "" };
+  if (updateState.source === "custom") {
+    options.repo = dom.updateRepo.value.trim();
+    options.proxy = dom.updateProxy.value.trim();
+  }
+  return options;
+}
+
+function persistUpdateSource() {
+  setSettings(
+    {
+      updateSource: updateState.source,
+      updateRepo: dom.updateRepo.value.trim(),
+      updateProxy: dom.updateProxy.value.trim()
+    },
+    { apply: false }
+  );
+}
+
+function openUpdateDialog() {
+  if (!dom.updateDialog) return;
+  const settings = state.settings;
+  updateState.source = UPDATE_SOURCE_LABELS[settings.updateSource]
+    ? settings.updateSource
+    : "ghproxy";
+  updateState.result = null;
+  dom.updateRepo.value = settings.updateRepo || "";
+  dom.updateProxy.value = settings.updateProxy || "";
+  dom.updateCurrentVersion.textContent = state.appInfo?.version || "—";
+  syncUpdateSourceUI();
+  if (!dom.updateDialog.open) dom.updateDialog.showModal();
+  checkForUpdates();
+}
+
+function setUpdateSource(source) {
+  updateState.source = UPDATE_SOURCE_LABELS[source] ? source : "ghproxy";
+  syncUpdateSourceUI();
+  persistUpdateSource();
+  checkForUpdates();
 }
 
 /* 检查更新：只读取 release 元数据并给出下载入口，不自动下载、不执行远端内容。
    桌面走主进程 IPC（渲染层受 CSP connect-src 'self' 限制），Android 走原生 httpGet。 */
 async function checkForUpdates() {
-  let result = null;
+  if (!dom.updateDialog || updateState.loading) return;
+  updateState.loading = true;
+  dom.updateRecheckBtn.disabled = true;
+  dom.updateResult.hidden = true;
+  dom.updateStatus.classList.remove("error");
+  dom.updateStatus.textContent = "正在查询 Releases…";
+  dom.updateCurrentVersion.textContent = state.appInfo?.version || "—";
+  let result;
   try {
-    result = await api.checkUpdate();
+    result = await api.checkUpdate(updateOptionsFromDialog());
   } catch (error) {
-    result = { ok: false, error: error?.message || String(error) };
+    result = { ok: false, error: cleanError(error) };
   }
+  updateState.loading = false;
+  dom.updateRecheckBtn.disabled = false;
   if (!result || result.ok === false) {
-    await showConfirm({
-      title: "检查更新失败",
-      message: "无法获取版本信息，请检查网络后重试。",
-      detail: result?.error || "",
-      icon: "alert",
-      buttons: [{ id: "ok", label: "知道了", variant: "primary" }]
-    });
+    updateState.result = null;
+    dom.updateStatus.textContent = `检查失败：${result?.error || "无法获取版本信息"}`;
+    dom.updateStatus.classList.add("error");
     return;
   }
-  if (!result.updateAvailable) {
-    await showConfirm({
-      title: "已是最新版本",
-      message: `当前版本 ${result.currentVersion}`,
-      detail: result.latestTag ? `最新发布：${result.latestTag}` : "",
-      icon: "check",
-      buttons: [{ id: "ok", label: "好", variant: "primary" }]
-    });
-    return;
-  }
-  const choice = await showConfirm({
-    title: "发现新版本",
-    message: `${result.currentVersion} → ${result.latestVersion}`,
-    detail: result.assetName
-      ? `安装包：${result.assetName}`
-      : "该版本未提供本平台安装包，可打开发布页查看。",
-    icon: "download",
-    buttons: [
-      { id: "later", label: "稍后", variant: "ghost" },
-      { id: "open", label: "前往下载", variant: "primary" }
-    ]
-  });
-  if (choice !== "open") return;
-  const url = result.downloadUrl || result.downloadUrlDirect || result.pageUrl;
+  updateState.result = result;
+  renderUpdateResult(result);
+}
+
+function renderUpdateResult(result) {
+  const available = Boolean(result.updateAvailable);
+  dom.updateStatus.textContent = available
+    ? `发现新版本 ${result.latestVersion}，可按所选更新源下载。`
+    : `当前已是最新版本（${result.currentVersion}）。`;
+  dom.updateFrom.textContent = result.currentVersion || "—";
+  dom.updateTo.textContent = result.latestVersion || "—";
+  dom.updateFlag.textContent = available ? "有新版本" : "已是最新";
+  dom.updateFlag.classList.toggle("new", available);
+  dom.updatePublished.textContent = formatDateTime(result.publishedAt);
+  dom.updateAsset.textContent = result.assetName
+    ? `${result.assetName} · ${formatBytes(result.assetSize)}`
+    : "该版本未提供本平台安装包";
+  dom.updateSourceLabel.textContent = updateSourceLabel(result.source, result.repo);
+  const notes = String(result.notes || "").trim();
+  dom.updateNotes.hidden = !notes;
+  dom.updateNotes.textContent = notes;
+  const download = result.downloadUrl || result.downloadUrlGithub || "";
+  dom.updateDownloadBtn.disabled = !download;
+  dom.updatePageBtn.disabled = !result.pageUrl;
+  dom.updateCopyBtn.disabled = !download;
+  dom.updateResult.hidden = false;
+}
+
+async function updateDownload() {
+  const result = updateState.result;
+  const url = result?.downloadUrl || result?.downloadUrlGithub || result?.pageUrl;
   if (!url) {
     toast("没有可用的下载地址", { type: "error" });
     return;
@@ -9110,6 +9253,362 @@ async function checkForUpdates() {
     await api.openExternal(url);
   } catch {
     toast("无法打开下载链接", { type: "error" });
+  }
+}
+
+async function updateOpenPage() {
+  const url = updateState.result?.pageUrl;
+  if (!url) return;
+  try {
+    await api.openExternal(url);
+  } catch {
+    toast("无法打开发布页", { type: "error" });
+  }
+}
+
+async function updateCopyLink() {
+  const result = updateState.result;
+  const url = result?.downloadUrl || result?.downloadUrlGithub || result?.pageUrl;
+  if (!url) return;
+  try {
+    await api.copyText(url);
+    toast("下载链接已复制", { type: "success", duration: 1600 });
+  } catch {
+    toast("复制失败", { type: "error" });
+  }
+}
+
+async function openExternalSafe(url) {
+  if (!url) {
+    toast("没有可打开的链接", { type: "error" });
+    return;
+  }
+  try {
+    await api.openExternal(url);
+  } catch {
+    toast("无法打开链接", { type: "error" });
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 插件 / 主题市场                                                             */
+/* -------------------------------------------------------------------------- */
+
+const MARKET_KIND_LABELS = { plugin: "插件", themepack: "主题包" };
+const marketExpanded = new Set();
+
+const marketState = {
+  kind: "all",
+  query: "",
+  loading: false,
+  items: [],
+  error: "",
+  skipped: 0,
+  repo: "",
+  busyTag: ""
+};
+
+function marketSourceOptions() {
+  const accelerated = Boolean(dom.marketProxyToggle?.checked);
+  return {
+    repo: dom.marketRepo?.value.trim() || "",
+    source: accelerated ? "ghproxy" : "github",
+    proxy: accelerated ? "https://gh-proxy.com/" : ""
+  };
+}
+
+function persistMarketSource() {
+  const options = marketSourceOptions();
+  setSettings({ marketRepo: options.repo, marketProxy: options.proxy }, { apply: false });
+}
+
+function syncMarketFilter() {
+  if (!dom.marketFilter) return;
+  for (const button of dom.marketFilter.querySelectorAll("button[data-market-kind]")) {
+    const active = button.dataset.marketKind === marketState.kind;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function setMarketKind(kind) {
+  marketState.kind = ["all", "plugin", "themepack"].includes(kind) ? kind : "all";
+  syncMarketFilter();
+  renderMarket();
+}
+
+function openMarket(kind) {
+  if (!dom.marketDialog) return;
+  if (kind === "plugin" || kind === "themepack" || kind === "all") marketState.kind = kind;
+  dom.marketRepo.value = state.settings.marketRepo || "";
+  dom.marketProxyToggle.checked = Boolean(state.settings.marketProxy);
+  dom.marketSearch.value = marketState.query;
+  if (dom.marketFootNote) {
+    dom.marketFootNote.textContent = api.market?.install
+      ? "插件会执行本地代码，只安装可信来源。"
+      : "当前平台暂不支持直接安装：下载后请用「安装插件」或「导入主题包」选择文件。";
+  }
+  syncMarketFilter();
+  if (!dom.marketDialog.open) dom.marketDialog.showModal();
+  loadMarket();
+}
+
+function marketMatches(item) {
+  if (marketState.kind !== "all" && item.kind !== marketState.kind) return false;
+  const query = marketState.query.trim().toLowerCase();
+  if (!query) return true;
+  return [item.title, item.name, item.tag, item.description]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(query));
+}
+
+function marketEmptyNode(title, detail) {
+  const empty = document.createElement("div");
+  empty.className = "plugin-empty market-empty";
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const small = document.createElement("small");
+  small.textContent = detail;
+  empty.append(strong, small);
+  return empty;
+}
+
+async function loadMarket() {
+  if (!dom.marketDialog || marketState.loading) return;
+  marketState.loading = true;
+  marketState.error = "";
+  persistMarketSource();
+  dom.marketRefreshBtn.disabled = true;
+  dom.marketStatus.classList.remove("error");
+  dom.marketStatus.textContent = "正在读取 Releases…";
+  dom.marketList.replaceChildren(
+    marketEmptyNode("正在加载市场…", "首次请求可能需要几秒，可切换加速后重试。")
+  );
+  let result;
+  try {
+    result = api.market?.list
+      ? await api.market.list(marketSourceOptions())
+      : { ok: false, error: "当前平台不支持插件市场" };
+  } catch (error) {
+    result = { ok: false, error: cleanError(error) };
+  }
+  marketState.loading = false;
+  dom.marketRefreshBtn.disabled = false;
+  if (!result?.ok) {
+    marketState.items = [];
+    marketState.error = result?.error || "无法读取市场列表";
+    renderMarket();
+    return;
+  }
+  marketState.items = Array.isArray(result.items) ? result.items : [];
+  marketState.skipped = Number(result.skipped) || 0;
+  marketState.repo = result.repo || "";
+  renderMarket();
+}
+
+function renderMarket() {
+  if (!dom.marketList) return;
+  dom.marketList.replaceChildren();
+  if (marketState.error) {
+    dom.marketStatus.textContent = `读取失败：${marketState.error}`;
+    dom.marketStatus.classList.add("error");
+    dom.marketList.append(
+      marketEmptyNode(
+        "无法读取市场",
+        "检查网络或仓库名称（owner/repo）后重试；也可以关闭 gh-proxy 加速再试。"
+      )
+    );
+    return;
+  }
+  dom.marketStatus.classList.remove("error");
+  const items = marketState.items.filter(marketMatches);
+  const parts = [`${items.length} 个条目`, `仓库 ${marketState.repo || "官方市场仓库"}`];
+  if (marketState.skipped) parts.push(`忽略 ${marketState.skipped} 个不符合 tag 约定的发布`);
+  dom.marketStatus.textContent = parts.join(" · ");
+  if (!items.length) {
+    dom.marketList.append(
+      marketEmptyNode(
+        marketState.items.length ? "没有匹配的条目" : "这个仓库还没有插件或主题包",
+        "支持按 tag 发布：plugin-<名称> / themepack-<名称>，并在 Release 里附上 .zip 产物。"
+      )
+    );
+    return;
+  }
+  for (const item of items) dom.marketList.append(marketCard(item));
+}
+
+function installedMarketEntry(item) {
+  if (item.kind === "plugin") {
+    const plugin = state.plugins.find((entry) => entry.id === item.name);
+    if (!plugin) return "";
+    return plugin.version ? `已安装 v${plugin.version}` : "已安装";
+  }
+  const title = String(item.title || item.name);
+  const pack = themePacks().find((entry) => entry.name === title);
+  return pack ? "已在主题包库" : "";
+}
+
+function marketCard(item) {
+  const open = marketExpanded.has(item.tag);
+  const card = document.createElement("div");
+  card.className = "market-item";
+  card.dataset.marketTag = item.tag;
+
+  const icon = document.createElement("div");
+  icon.className = `market-item-icon ${item.kind}`;
+  icon.innerHTML = item.kind === "themepack" ? icons.palette : icons.plug;
+
+  const main = document.createElement("div");
+  main.className = "market-item-main";
+
+  const head = document.createElement("div");
+  head.className = "market-item-head";
+  const title = document.createElement("div");
+  title.className = "market-item-title";
+  const name = document.createElement("strong");
+  name.textContent = item.title || item.name;
+  name.title = item.tag;
+  title.append(name);
+  if (item.version && !String(item.title || "").includes(item.version)) {
+    const version = document.createElement("span");
+    version.className = "market-item-version";
+    version.textContent = `v${item.version}`;
+    title.append(version);
+  }
+  const kind = document.createElement("span");
+  kind.className = `market-kind ${item.kind}`;
+  kind.textContent = MARKET_KIND_LABELS[item.kind] || "扩展";
+  head.append(title, kind);
+  const installed = installedMarketEntry(item);
+  if (installed) {
+    const badge = document.createElement("span");
+    badge.className = "market-installed";
+    badge.textContent = installed;
+    head.append(badge);
+  }
+
+  const meta = document.createElement("small");
+  meta.className = "market-item-meta";
+  meta.textContent = `tag: ${item.tag} · ${formatDateTime(item.publishedAt)} · ${formatBytes(
+    item.assetSize
+  )}`;
+
+  main.append(head, meta);
+  if (item.description) {
+    const desc = document.createElement("small");
+    desc.className = "market-item-desc";
+    desc.textContent = item.description;
+    main.append(desc);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "market-item-actions";
+  const install = document.createElement("button");
+  install.type = "button";
+  if (api.market?.install) {
+    install.className = "btn btn-primary btn-small";
+    install.textContent = marketState.busyTag === item.tag ? "安装中…" : "安装";
+    install.disabled = Boolean(marketState.busyTag);
+    install.addEventListener("click", () => installMarketItem(item));
+  } else {
+    install.className = "btn btn-outline btn-small";
+    install.textContent = "前往下载";
+    install.addEventListener("click", () => openExternalSafe(item.downloadUrl || item.pageUrl));
+  }
+  const detail = document.createElement("button");
+  detail.type = "button";
+  detail.className = "btn btn-ghost btn-small";
+  detail.textContent = open ? "收起" : "说明";
+  detail.setAttribute("aria-expanded", String(open));
+  detail.addEventListener("click", () => {
+    if (open) marketExpanded.delete(item.tag);
+    else marketExpanded.add(item.tag);
+    renderMarket();
+  });
+  const page = document.createElement("button");
+  page.type = "button";
+  page.className = "btn btn-ghost btn-small";
+  page.textContent = "发布页";
+  page.addEventListener("click", () => openExternalSafe(item.pageUrl));
+  actions.append(install, detail, page);
+
+  card.append(icon, main, actions);
+
+  if (open) {
+    const detailBox = document.createElement("div");
+    detailBox.className = "market-item-detail";
+    const notes = document.createElement("p");
+    notes.textContent = item.notes || item.description || "这条发布没有说明。";
+    const line = document.createElement("small");
+    line.textContent = `产物 ${item.assetName} · 仓库 ${item.repo}`;
+    detailBox.append(notes, line);
+    card.append(detailBox);
+  }
+  return card;
+}
+
+async function installMarketItem(item) {
+  if (marketState.busyTag) return;
+  if (!api.market?.install) {
+    await openExternalSafe(item.downloadUrl || item.pageUrl);
+    toast("当前平台请下载后手动导入", { type: "info", duration: 3200 });
+    return;
+  }
+  const isTheme = item.kind === "themepack";
+  const choice = await showConfirm({
+    title: isTheme ? "下载并导入这个主题包？" : "下载并安装这个插件？",
+    message: isTheme
+      ? `将从 ${item.repo} 下载「${item.title || item.name}」（${item.assetName}），加入主题包库并立即切换。`
+      : `将从 ${item.repo} 下载「${item.title || item.name}」（${item.assetName}）。插件会执行本地代码，只安装你信任的来源。`,
+    detail: [`tag: ${item.tag}`, `大小: ${formatBytes(item.assetSize)}`, item.description]
+      .filter(Boolean)
+      .join("\n"),
+    icon: "download",
+    buttons: [
+      { id: "cancel", label: "取消", variant: "ghost" },
+      { id: "install", label: isTheme ? "下载并导入" : "下载并安装", variant: "primary" }
+    ]
+  });
+  if (choice !== "install") return;
+
+  const options = marketSourceOptions();
+  const payload = {
+    repo: item.repo,
+    tag: item.tag,
+    assetName: item.assetName,
+    source: options.source,
+    proxy: options.proxy
+  };
+  marketState.busyTag = item.tag;
+  renderMarket();
+  try {
+    let result = await api.market.install(payload);
+    if (result?.conflict) {
+      const overwrite = await showConfirm({
+        title: "覆盖已安装的插件？",
+        message: `「${result.id}」已经安装${result.existing ? `（版本 ${result.existing}）` : ""}，继续会用市场里的版本替换它。`,
+        buttons: [
+          { id: "cancel", label: "取消", variant: "ghost" },
+          { id: "overwrite", label: "覆盖安装", variant: "danger" }
+        ]
+      });
+      if (overwrite !== "overwrite") return;
+      result = await api.market.install({ ...payload, overwrite: true });
+    }
+    if (result?.kind === "themepack" && result.filePath) {
+      await importThemePack(result.filePath);
+    } else if (result?.installed) {
+      applyPlugins(result.list || (await api.plugins.list()));
+      toast(
+        `已安装插件「${result.name || result.id}」${result.shadowed ? "（已覆盖内置同名插件）" : ""}`,
+        { type: "success", duration: 3200 }
+      );
+    }
+  } catch (error) {
+    toast(`安装失败：${cleanError(error)}`, { type: "error", duration: 5200 });
+  } finally {
+    marketState.busyTag = "";
+    renderMarket();
   }
 }
 
@@ -9983,6 +10482,62 @@ function bindEvents() {
     dom.openPluginsFolderBtn?.remove();
   }
   dom.reloadPluginsBtn?.addEventListener("click", async () => { await refreshPlugins({ reload: true }); toast("插件列表已刷新", { type: "success", duration: 1200 }); });
+
+  /* 检查更新：源切换即重新查询；自定义源的两个输入框在失去焦点时保存。 */
+  dom.updateSources?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-update-source]");
+    if (button) setUpdateSource(button.dataset.updateSource);
+  });
+  dom.updateRecheckBtn?.addEventListener("click", checkForUpdates);
+  dom.updateDownloadBtn?.addEventListener("click", updateDownload);
+  dom.updatePageBtn?.addEventListener("click", updateOpenPage);
+  dom.updateCopyBtn?.addEventListener("click", updateCopyLink);
+  for (const input of [dom.updateRepo, dom.updateProxy]) {
+    input?.addEventListener("change", persistUpdateSource);
+    input?.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      persistUpdateSource();
+      checkForUpdates();
+    });
+  }
+  dom.updateDialog?.addEventListener("click", (event) => {
+    if (event.target === dom.updateDialog) dom.updateDialog.close();
+  });
+  dom.aboutCheckUpdateBtn?.addEventListener("click", () => {
+    dom.settingsDialog.close();
+    openUpdateDialog();
+  });
+
+  /* 市场：仓库 / 加速开关变化后重新拉取；筛选与搜索只重绘本地列表。 */
+  dom.openMarketBtn?.addEventListener("click", () => {
+    dom.settingsDialog.close();
+    openMarket("plugin");
+  });
+  dom.openThemeMarketBtn?.addEventListener("click", () => {
+    dom.studioDialog.close();
+    openMarket("themepack");
+  });
+  dom.marketFilter?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-market-kind]");
+    if (button) setMarketKind(button.dataset.marketKind);
+  });
+  dom.marketSearch?.addEventListener("input", () => {
+    marketState.query = dom.marketSearch.value;
+    renderMarket();
+  });
+  dom.marketRefreshBtn?.addEventListener("click", loadMarket);
+  dom.marketRepo?.addEventListener("change", loadMarket);
+  dom.marketRepo?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    loadMarket();
+  });
+  dom.marketProxyToggle?.addEventListener("change", loadMarket);
+  dom.marketDialog?.addEventListener("click", (event) => {
+    if (event.target === dom.marketDialog) dom.marketDialog.close();
+  });
+
   dom.settingsDialog.addEventListener("click", (event) => {
     if (event.target === dom.settingsDialog) dom.settingsDialog.close();
   });

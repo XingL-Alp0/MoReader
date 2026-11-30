@@ -20,12 +20,12 @@
 ### 版本号一致性（打包前必查）
 
 - 一次打包涉及的版本号必须**同时对齐**，不允许桌面端与 Android 端各走一套版本号。
-- 打包前逐项核对下表（表内「记录值」为 2026-11-25 的状态，改版后请顺手更新）：
+- 打包前逐项核对下表（表内「记录值」为 2026-11-30 的状态，改版后请顺手更新）：
 
 | 位置 | 字段 | 记录值 |
 | --- | --- | --- |
-| `package.json` | `version` | `1.2.2` |
-| `android/app/build.gradle` | `versionName` / `versionCode` | `1.2.2` / `14` |
+| `package.json` | `version` | `1.2.3` |
+| `android/app/build.gradle` | `versionName` / `versionCode` | `1.2.3` / `15` |
 
 - 以下命名必须与同一版本号一致：
   - 产物文件名：`release/MoRead-Setup-<version>.exe`、`release/MoRead-Android-<version>.apk`
@@ -108,6 +108,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev.ps1 -File 
 | --- | --- |
 | `src/main/main.js` | 窗口、文件读写、导出、主题包文件对话框、剪贴板 |
 | `src/main/plugins.js` | 插件发现、加载/停用、zip 安装/卸载、热重载 |
+| `src/main/remote.js` | 远端 JSON 请求与限体积下载（检查更新 / 市场共用） |
+| `src/shared/update-check.js` | 更新源、版本解析、安装包挑选与下载地址（纯逻辑，双端共用） |
+| `src/shared/market.js` | `plugin-` / `themepack-` tag 解析与 Release 归一化（纯逻辑） |
 | `src/main/zip.js` | 主题包 ZIP 读写（zlib，store + deflate） |
 | `src/main/associations.js` | `.md` 文件关联与默认应用 |
 | `src/renderer/app.js` | 主逻辑：文档、预览、可视化编辑、主题工作室、LaTeX 编辑器 |
@@ -153,6 +156,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev.ps1 -File 
   删除走 `removeAppDir`。
 - 导出某一套主题时必须用该条目的 payload/assets，**不要**复用当前设置的
   `serializeAssetRefs` 上下文，否则会把别的包的资源映射错。
+
+## 检查更新与市场（1.2.3+）
+
+- 检查更新是独立弹窗 `#updateDialog`，三种源存 `updateSource`：`ghproxy`（默认，代理优先 + 直连兜底）、
+  `github`（只直连）、`custom`（`updateRepo` + `updateProxy`）。`app:check-update` 接受
+  `{source, repo, proxy}`，全部经 `src/shared/update-check.js` 的 `normalize*` 校验后才拼地址；
+  **不要**把响应里的 `browser_download_url` 直接给 UI。
+- 市场读取 Release 列表，只认 tag 前缀 `plugin-<名称>` / `themepack-<名称>`（官方仓库
+  `XingL-Alp0/moread-plugin-and-themepacks`）；条目归一化在 `src/shared/market.js`，
+  产物必须是 `.zip`，主题包优先 `.moread-theme.zip`。
+- 下载统一走 `src/main/remote.js`：候选地址由 shared 模块生成、体积上限 32 MB、先写 `.part`
+  再改名；缓存目录 `<userData>/market-cache`，安装前顺手清理 7 天前的旧文件。
+- 市场安装：插件由主进程 `plugins.installFromZip()` 直接装（冲突要确认覆盖），主题包只下载并返回
+  本地路径，由渲染层走原有 `importThemePack()` 校验与确认。**不要**绕过现有安装/导入校验。
+- Android 端 `checkUpdate` 走原生 `httpGet`，市场只提供 `list`（浏览 + 打开发布页）；原生没有
+  下载写盘能力，安装仍要求用户下载后用「安装插件 / 导入主题包」选文件。
 
 ## 主页与样式包
 

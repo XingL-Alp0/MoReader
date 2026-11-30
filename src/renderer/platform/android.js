@@ -2,7 +2,8 @@ import pkg from "../../../package.json";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { createAndroidPluginHost } from "../plugins/android-host.js";
 import { convertDocumentXml } from "../../shared/docx-markdown.js";
-import { apiCandidates, normalizeRelease } from "../../shared/update-check.js";
+import { apiCandidates, normalizeRelease, DEFAULT_PROXY, SOURCE_GHPROXY, normalizeProxy, normalizeRepo, normalizeSource } from "../../shared/update-check.js";
+import { OFFICIAL_REPO, marketApiUrls, normalizeMarketList } from "../../shared/market.js";
 
 const SETTINGS_KEY = "moread.settings";
 const MAX_PICK_BYTES = 25 * 1024 * 1024;
@@ -430,14 +431,18 @@ export function createAndroidApi() {
     },
 
     /* 检查更新：网络请求交给原生 httpGet（WebView 受 CSP 限制不能直连），
-       版本比较与地址拼接复用 shared/update-check，与桌面端保持同一套判定。 */
-    async checkUpdate() {
+       版本比较、更新源与地址拼接复用 shared/update-check，与桌面端保持同一套判定。 */
+    async checkUpdate(options = {}) {
       const bridge = pluginOrNull();
       if (!bridge?.httpGet) {
         return { ok: false, currentVersion: pkg.version, error: "当前安装包不支持检查更新" };
       }
+      const source = normalizeSource(options?.source);
+      const repo = normalizeRepo(options?.repo);
+      const proxy = normalizeProxy(options?.proxy);
+      const request = { source, repo, proxy };
       let lastError = "";
-      for (const url of apiCandidates()) {
+      for (const url of apiCandidates(request)) {
         try {
           const response = await bridge.httpGet({ url, timeoutMs: 8000 });
           const status = Number(response?.status) || 0;
@@ -446,12 +451,48 @@ export function createAndroidApi() {
             continue;
           }
           const release = JSON.parse(String(response.body || ""));
-          return normalizeRelease(release, pkg.version, "android");
+          return normalizeRelease(release, pkg.version, "android", request);
         } catch (error) {
           lastError = error?.message || String(error);
         }
       }
-      return { ok: false, currentVersion: pkg.version, error: lastError || "无法连接更新服务" };
+      return { ok: false, currentVersion: pkg.version, source, repo, error: lastError || "无法连接更新服务" };
+    },
+
+    /* 插件 / 主题市场：Android 只负责读取 Release 列表；安装仍走“下载后
+       用安装插件 / 导入主题包选择文件”。 */
+    market: {
+      async list(options = {}) {
+        const bridge = pluginOrNull();
+        if (!bridge?.httpGet) {
+          return { ok: false, items: [], skipped: 0, error: "当前安装包不支持插件市场" };
+        }
+        const source = normalizeSource(options?.source);
+        const repo = normalizeRepo(options?.repo) || OFFICIAL_REPO;
+        const proxy =
+          normalizeProxy(options?.proxy) || (source === SOURCE_GHPROXY ? DEFAULT_PROXY : "");
+        let lastError = "";
+        for (const url of marketApiUrls({ repo, source, proxy })) {
+          try {
+            const response = await bridge.httpGet({ url, timeoutMs: 10000 });
+            const status = Number(response?.status) || 0;
+            if (status < 200 || status >= 300) {
+              lastError = `HTTP ${status}`;
+              continue;
+            }
+            const releases = JSON.parse(String(response.body || ""));
+            return {
+              ...normalizeMarketList(releases, { repo, source, proxy }),
+              repo,
+              source,
+              proxy
+            };
+          } catch (error) {
+            lastError = error?.message || String(error);
+          }
+        }
+        return { ok: false, items: [], skipped: 0, repo, source, error: lastError || "无法读取市场" };
+      }
     },
 
     async getSettings() {

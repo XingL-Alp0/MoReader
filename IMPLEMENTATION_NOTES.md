@@ -359,4 +359,53 @@
   链接统一指向 moread-plugin-and-themepacks。
 
 
+## 1.2.3：检查更新多源 + 插件/主题市场
+
+### 做了什么
+- 「检查更新」从确认框改成独立弹窗 `#updateDialog`：可选 gh-proxy 加速（默认）/ GitHub 直连 /
+  自定义源（自选 `owner/repo` + 自建加速地址），选择会写回设置；结果区显示当前与最新版本、
+  发布时间、本平台安装包与大小、更新源、发布说明，并提供「前往下载 / 打开发布页 / 复制下载链接」。
+- 新增「插件 / 主题市场」弹窗 `#marketDialog`：从
+  `XingL-Alp0/moread-plugin-and-themepacks` 的 Releases 按 tag 检索 `plugin-<名称>` 与
+  `themepack-<名称>`，展示名称、版本、tag、发布时间、产物大小和说明；支持搜索、按类型筛选、
+  展开说明；仓库可换成其他 `owner/repo`，并可开关 gh-proxy 加速。
+- 市场安装：插件由主进程下载 ZIP 后复用 `plugins.installFromZip()`（同名插件先确认覆盖）；
+  主题包下载后交给渲染层原有的 `importThemePack()`（仍会提示脚本按钮风险并确认）。
+- Android：`checkUpdate` 支持同一套更新源；市场只提供列表（`market.list` 走原生 `httpGet`），
+  界面按钮改为「前往下载」，并提示下载后用「安装插件 / 导入主题包」选择文件。
+- 版本升到 `1.2.3`（`package.json`、`package-lock.json`、Android `versionCode 15` /
+  `versionName "1.2.3"`）。
+
+### 怎么实现
+- `src/shared/update-check.js`：新增 `normalizeSource/Repo/Proxy`、`releaseApiUrl(s)`、
+  `primaryDownloadUrl`，`apiCandidates()` 与 `normalizeRelease()` 接受 `{source,repo,proxy}`，
+  默认行为仍是「代理优先 + 直连兜底」；`buildDownloadUrls()` 支持自定义仓库。
+- `src/shared/market.js`（新）：`parseMarketTag()`、`pickMarketAsset()`、`marketApiUrls()`、
+  `marketDownloadUrls()`、`normalizeMarketRelease/List()`；tag 与产物名都会 encode，下载域名固定。
+- `src/main/remote.js`（新）：带超时的 `fetchJson()`（按候选地址依次尝试）与限 32 MB 的
+  `downloadToFile()`（`.part` 临时文件 + 改名）、`pruneDirectory()` 清理 7 天前缓存。
+- 主进程：`app:check-update` 接受白名单参数；新增 `market:list` / `market:install`，
+  下载到 `<userData>/market-cache`；preload 暴露 `market.list/install`，`checkUpdate(options)`。
+- 渲染层：`app.js` 新增更新弹窗与市场两套状态机（`updateState` / `marketState`）、
+  `formatBytes/formatDateTime`、市场卡片渲染与安装流程；入口在更多菜单、设置 → 插件管理、
+  主题工作室 → 主题包库，以及设置「关于」区的检查更新。
+- `store.js` 新增 `updateSource/updateRepo/updateProxy/marketRepo/marketProxy` 默认值。
+- 样式：`styles.css` 追加更新弹窗与市场样式，≤760px 单列、商品操作按钮移到下一行。
+
+### 验证
+- `npm test` 通过（新增 `scripts/test-market.js`，`test-update-check.js` 补更新源/仓库断言）。
+- `npm run build` 通过。
+- 桌面开发窗口（`tmp/dev-profile-123`，CDP 9227）实测：
+  - 市场默认加载 11 个条目（4 个插件 + 7 个主题包），筛选、搜索、说明展开正常；
+    `plugin-moread-sample` 与 `themepack-青瓷烟雨` 均能下载安装，插件 `loaded=true`、
+    主题包加入库并切换（primary `#2f7a68`）。
+  - 更新弹窗三种源均能查询：gh-proxy/GitHub/自定义（`XingL-Alp0/MoReader` + `gh-proxy.com`）；
+    错误仓库返回「检查失败：HTTP 404」；设置里 `updateSource/updateRepo/updateProxy` 已持久化。
+  - 360×740 模拟：更新与市场弹窗 `scrollWidth === clientWidth`，无横向溢出。
+- Android harness（CDP 9228）：无 `httpGet` 时市场显示「当前安装包不支持插件市场」，
+  底部提示改为「下载后手动导入」，布局正常。
+- 截图：`tmp/shot-update-123.png`、`tmp/shot-market-123.png`、
+  `tmp/shot-update-mobile.png`、`tmp/shot-market-mobile2.png`（临时验证文件，不入库）。
+
+
 

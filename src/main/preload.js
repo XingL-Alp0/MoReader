@@ -23,7 +23,11 @@ contextBridge.exposeInMainWorld('moread', {
     node: process.versions.node
   },
   appInfo: () => ipcRenderer.invoke('app:info'),
-  checkUpdate: () => ipcRenderer.invoke('app:check-update'),
+  checkUpdate: (options) => ipcRenderer.invoke('app:check-update', options),
+  market: {
+    list: (options) => ipcRenderer.invoke('market:list', options),
+    install: (payload) => ipcRenderer.invoke('market:install', payload)
+  },
   plugins: {
     list: () => ipcRenderer.invoke('plugins:list'),
     reload: () => ipcRenderer.invoke('plugins:reload'),
