@@ -407,5 +407,19 @@
 - 截图：`tmp/shot-update-123.png`、`tmp/shot-market-123.png`、
   `tmp/shot-update-mobile.png`、`tmp/shot-market-mobile2.png`（临时验证文件，不入库）。
 
+### 打包与发布（v1.2.3）
+- `npm run dist` 产出 `release/MoRead-Setup-1.2.3.exe`（124240070 字节，
+  SHA-256 `AEAA77B1D294CCD4F9046506BC1611A887EA035465E321DFD0E8409D686FC31C`）与
+  `MoRead-Setup-1.2.3.exe.blockmap`（130840 字节）。
+- `npm run android:release`（JDK 21 + Android SDK 36）产出
+  `release/MoRead-Android-1.2.3.apk`（6613896 字节，
+  SHA-256 `34A483EC042A6BC54DD38C8D6956B9571D3C8DF89EE54F5586A9A60CFFDF8D95`）；
+  `aapt2` 显示 `versionCode 15` / `versionName 1.2.3`，`apksigner` 证书 `CN=MoRead` 校验通过。
+- 打包版冒烟：`release/win-unpacked/MoRead.exe --user-data-dir=tmp/packaged-profile-123`
+  + CDP 9229，版本 1.2.3、市场 11 个条目、更新弹窗三种源都正常（市场/更新依赖的
+  `src/shared/*` 与 `src/main/remote.js` 已随 asar 打包）。
+- GitHub Release `v1.2.3` 上传 exe / blockmap / apk 三个产物，release 正文见
+  `tmp/release-body-123.md`。
+
 
 

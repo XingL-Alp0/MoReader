@@ -118,7 +118,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-file-associ
 桌面版与 Android 版共用同一套渲染层，通过 `src/renderer/platform/` 适配 `window.moread`：Electron 走原生桥，Android 走 Capacitor 插件。已构建出可侧载的 APK：
 
 ```
-release/MoRead-Android-1.2.2.apk
+release/MoRead-Android-1.2.3.apk
 ```
 
 ### 构建要求
