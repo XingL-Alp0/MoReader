@@ -2,8 +2,12 @@
 
 一款专注、安静的 Markdown 阅读与编辑器。纯文本存储，不锁定格式。
 
-## 插件
-https://github.com/XingL-Alp0/moread-plugin-and-themepacks 这个仓库会放插件
+![墨阅欢迎页](docs/screenshots/welcome.png)
+
+## 插件与主题包
+
+插件（提示卡 / 更多分割线 / 办公格式 / English UI）与主题包的源码、成品和 Release 见
+[moread-plugin-and-themepacks](https://github.com/XingL-Alp0/moread-plugin-and-themepacks)。
 
 ## 功能
 
@@ -25,7 +29,7 @@ https://github.com/XingL-Alp0/moread-plugin-and-themepacks 这个仓库会放插
 - **页面样式包**：导入 CSS 或直接粘贴，实时作用在界面上；主题包里的样式会一并应用
 - **主题包库**：导入的主题保存到本地库，可装多套并随时切换；改完可覆盖更新、改名、删除；每套主题包的主页与图片独立存放
 - **自定义按钮**：在右下角添加按钮并执行本地 JavaScript（可调用内置 `app` API）；首次运行会显示脚本内容并请求确认
-- **插件**：`plugins/<id>/plugin.json` 声明 Markdown 自定义元素、脚本按钮、插件图标（`icon` 指向 SVG/PNG/JPEG/WebP 文件，新安装必填）和自带资源（`resources`，安装后存放在应用内部）；桌面端格式栏**每个插件一个自己的图标按钮**，点开只显示该插件的元素、脚本按钮与命令；手机端收成一个「插件」下拉按插件分组；声明了 `fields` 的元素会先弹出表单（标题/内容/颜色/下拉样式等）编辑再插入；设置 → 插件管理可安装 `.zip` 插件包、启用/停用、卸载、打开插件目录和重新扫描（重扫会重新加载入口脚本），插件列表支持按名称/作者/ID 搜索、按「全部 / 已启用 / 已停用 / 异常」筛选，每个插件可展开「详情」查看元素、按钮、命令、权限、入口与安装目录，加载失败会在列表里显示原因；插件还可以用 `commands` 在「更多」菜单里增加导入 / 导出 / 工具命令（导入组也会出现在欢迎页，没打开文档时也能导入；示例插件 `plugins/moread-office/` 提供「导入 Word 文档…」与「导出 PDF…」）；Android 版也支持插件（只能安装 `.zip` 到应用私有目录，元素/按钮/命令与桌面一致，入口脚本无 `require`、不做沙箱）；插件的 `renderer` 字段可声明渲染层界面脚本（示例 `plugins/moread-en/` 用它把界面切换成英文并保留切回中文的命令，发布包为 `release/en.zip`）；自带 `plugins/moread-sample/`、`plugins/moread-dividers/`、`plugins/moread-office/`、`plugins/moread-en/` 四个示例插件。插件是可执行本地代码的扩展，只启用可信来源
+- **插件**：`plugins/<id>/plugin.json` 声明 Markdown 自定义元素、脚本按钮、插件图标（`icon` 指向 SVG/PNG/JPEG/WebP 文件，新安装必填）和自带资源（`resources`，安装后存放在应用内部）；桌面端格式栏**每个插件一个自己的图标按钮**，点开只显示该插件的元素、脚本按钮与命令；手机端收成一个「插件」下拉按插件分组；声明了 `fields` 的元素会先弹出表单（标题/内容/颜色/下拉样式等）编辑再插入；设置 → 插件管理可安装 `.zip` 插件包、启用/停用、卸载、打开插件目录和重新扫描（重扫会重新加载入口脚本），插件列表支持按名称/作者/ID 搜索、按「全部 / 已启用 / 已停用 / 异常」筛选，每个插件可展开「详情」查看元素、按钮、命令、权限、入口与安装目录，加载失败会在列表里显示原因；插件还可以用 `commands` 在「更多」菜单里增加导入 / 导出 / 工具命令（导入组也会出现在欢迎页，没打开文档时也能导入；Android 版也支持插件（只能安装 `.zip` 到应用私有目录，元素/按钮/命令与桌面一致，入口脚本无 `require`、不做沙箱）；插件的 `renderer` 字段可声明渲染层界面脚本。示例插件（提示卡、更多分割线、办公格式、English UI）与主题包的源码、安装包和 Release 见 [moread-plugin-and-themepacks](https://github.com/XingL-Alp0/moread-plugin-and-themepacks)。插件是可执行本地代码的扩展，只启用可信来源
 - **可视化模式完整工具栏**：插入图片、代码块、行内/块级公式、链接、表格，并支持标题、字号层级、列表、引用、任务列表、颜色与表格行/列编辑
 - **文件关联**：安装包自动注册 `.md` / `.markdown` / `.mdown`，并在应用内提供默认应用设置入口
 - **多标签编辑**：标签页、未保存提示、自动保存、最近文件、拖放打开；撤销/恢复在源码与可视化模式下都可用，手机格式栏改为下拉菜单后仍保留这两个按钮
@@ -70,7 +74,7 @@ npm run dist
 输出：
 
 ```text
-release/MoRead-Setup-1.2.1.exe
+release/MoRead-Setup-1.2.2.exe
 release/win-unpacked/MoRead.exe
 ```
 
@@ -112,7 +116,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-file-associ
 桌面版与 Android 版共用同一套渲染层，通过 `src/renderer/platform/` 适配 `window.moread`：Electron 走原生桥，Android 走 Capacitor 插件。已构建出可侧载的 APK：
 
 ```
-release/MoRead-Android-1.2.1.apk
+release/MoRead-Android-1.2.2.apk
 ```
 
 ### 构建要求

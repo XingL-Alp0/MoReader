@@ -9,7 +9,7 @@
 | 第一次接触 / 换对话接手 | [`项目说明.md`](项目说明.md) | [`../Agent.md`](../Agent.md) |
 | 只想使用墨阅 | [`../README.md`](../README.md) | [`使用指南.md`](使用指南.md)、[`../插件制作指导.md`](../插件制作指导.md)、[`主题包制作指导.md`](主题包制作指导.md) |
 | 改代码 | [`../Agent.md`](../Agent.md)、项目说明 §3 目录、§9 坑 | 对应源码文件 |
-| 写插件 | [`../插件制作指导.md`](../插件制作指导.md) | [`../plugins/moread-sample/README.md`](../plugins/moread-sample/README.md)、[`../plugins/moread-dividers/README.md`](../plugins/moread-dividers/README.md)、项目说明 §6.6 |
+| 写插件 | [`../插件制作指导.md`](../插件制作指导.md) | [插件与主题包仓库](https://github.com/XingL-Alp0/moread-plugin-and-themepacks)、项目说明 §6.6 |
 | 做主题包 | [`主题包制作指导.md`](主题包制作指导.md) | README「主题包库」一节 |
 | 打 Android 包 / 排移动端问题 | [`移动端打包踩坑记录.md`](移动端打包踩坑记录.md) | 项目说明 §8、§10 |
 | 查历史改动 | [`../IMPLEMENTATION_NOTES.md`](../IMPLEMENTATION_NOTES.md) | 项目说明 §12 |
@@ -26,10 +26,7 @@
 | [`../插件制作指导.md`](../插件制作指导.md) | 插件作者教程：目录、`plugin.json`、自定义元素、脚本按钮、菜单命令（导入/导出/工具）、安装/卸载/调试、Android 端、安全 | 插件系统变化时更新 |
 | [`主题包制作指导.md`](主题包制作指导.md) | 主题包字段、完整示例、排错 | 主题包格式变化时更新 |
 | [`移动端打包踩坑记录.md`](移动端打包踩坑记录.md) | 工具链、SAF 授权、大文件 Base64、兼容层 | Android 构建变化时更新 |
-| [`../plugins/moread-sample/README.md`](../plugins/moread-sample/README.md) | 示例插件（提示卡）：用法、定制与安全说明 | 示例插件变化时更新 |
-| [`../plugins/moread-dividers/README.md`](../plugins/moread-dividers/README.md) | 示例插件（更多分割线）：用法、资源引用演示 | 示例插件变化时更新 |
-| [`../plugins/moread-office/README.md`](../plugins/moread-office/README.md) | 示例插件（办公格式工具）：Word 导入、PDF 导出、双端说明 | 示例插件变化时更新 |
-| [`../plugins/moread-en/README.md`](../plugins/moread-en/README.md) | 示例插件（English UI）：渲染层 `renderer` 脚本、界面翻译与中英切换 | 示例插件变化时更新 |
+| [插件与主题包仓库](https://github.com/XingL-Alp0/moread-plugin-and-themepacks) | 示例插件（提示卡 / 更多分割线 / 办公格式 / English UI）与主题包的源码、成品与 Release | 发布仓库变化时更新 |
 | [`wiki/README.md`](wiki/README.md) | 面向 GitHub Wiki 的中英双语页面（介绍 / 使用指南 / 主题包 / 插件）与上传说明 | 四份指南变化时同步中英两版 |
 | [`../IMPLEMENTATION_NOTES.md`](../IMPLEMENTATION_NOTES.md) | 按轮次的变更记录（最新在最后）；只记「这轮改了什么」，不承担事实说明 | 每轮开发追加 |
 

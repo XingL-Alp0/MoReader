@@ -317,5 +317,46 @@
 - 文档同步：`README.md` 产物名、`docs/项目说明.md` §1 当前状态与 §11 产物表、`Agent.md`
   版本表；顺手修掉 §1 里「本仓库不是 git 仓库」这条过期说明。
 
+## 插件与主题包拆分到独立仓库
+
+- 新仓库：<https://github.com/XingL-Alp0/moread-plugin-and-themepacks>（本地 `D:\dev\tools\moread-plugin-and-themepacks`，默认分支 `main`）。
+  - `Plugin/<id>/` 插件源码（4 个：sample / dividers / office / en），`Plugin/<id>/Release/<id>-<version>.zip` 为成品。
+  - `ThemePacks/` 七套主题包源码与 zip（六套配色 + 星璃），`ThemePacks/_palette-suite/` 生成与校验脚本。
+  - 新增 `README.md`（目录 + 安装 + Release 链接）、`.gitignore`、`LICENSE`（GPL-3.0-only）、`scripts/pack-plugin.ps1`（.NET ZipFile，按 UTF-8 读 `plugin.json`，跳过 `Release/`）。
+- 主仓库：删除本地 `plugins/`（本来就在 `.gitignore`）与 `theme-packs/`（`git rm`，74 个跟踪文件）；`package.json` 的 `build.files` 去掉 `plugins/**/*`，删除 `scripts/pack-plugin.js` 与 `pack:plugin` npm 脚本；`README.md`、`docs/README.md`、`docs/项目说明.md`、`插件制作指导.md`、`docs/wiki/*` 里的示例插件/主题包链接改为发布仓库；`Agent.md` 版本表移除插件版本行并注明独立发布。
+- 验证：主仓库 `npm run build`、`npm test`（plugins/docx/host/update-check）通过；新仓库 `pack-plugin.ps1` 重新生成 4 个 zip（`plugin.json` 在根目录，含 `ui.js`/资源，不含 `Release/`）；主题包 zip 可正常解出 `theme.json`/`style.css`/`home.md`/`assets/`。
+- 发布：新仓库推送 `main`；每个插件一个 GitHub Release 并上传 zip 资产：
+  - `plugin-moread-sample-v1.0.0`
+  - `plugin-moread-dividers-v1.0.0`
+  - `plugin-moread-office-v1.1.0`
+  - `plugin-moread-en-v1.0.0`
+
+## 双斜杠公式（`\\cdots`）渲染修复与 v1.2.2
+
+- 现象：`$a_0+a_1+a_2+\\cdots+a_n$` 这类「为了转义而写成双斜杠」的公式，预览里显示成
+  换行加斜体的 `cdots`（`\\frac`、`\\sqrt`、`\\begin{...}` 同理）。
+- 根因：公式内容原样交给 KaTeX，`\\` 是 TeX 的换行命令，于是 `\\cdots` 被解析成「换行 +
+  字母 c d o t s」。上一轮（v1.2.1）修的是行内公式解析，双斜杠这种外部转义写法仍然坏。
+- 修复（`src/renderer/markdown.js`）：
+  - 新增 `mathSourceForRender()`：只在公式含 `\\` 时处理，把「2 个以上反斜杠 + 2 个以上
+    字母」的连写折半（`\\cdots` → `\cdots`，`\\\\frac` → `\\frac`）。
+  - 折半结果先用 `throwOnError: true` 试渲染，**能解析才采用**，否则保留原文。所以
+    `\begin{pmatrix}a&b\\c&d\end{pmatrix}`（`\\c` 折半会变成未定义命令）、`\\[2mm]`
+    （换行 + 间距）这类真正的 TeX 换行不受影响；结果按内容缓存（上限 500 条）。
+  - `renderMath()` 与 `renderMathStrict()` 都走这条归一化，预览、公式编辑器预览与
+    `checkMath()` 的报错判定一致；`data-tex` 仍保存用户原文，双击编辑与可视化序列化
+    不会改写文档里的双斜杠。
+- 验证：
+  - 渲染断言 13 组：`$a_0+a_1+a_2+\\cdots+a_n$` 渲染出 `⋯` 且 `data-tex` 保留
+    `\\cdots`；`\\frac` / `\\sqrt`、`\\begin{aligned}` 正常；`\begin{pmatrix}a&b\\c&d\end{pmatrix}`
+    与 `1&2\\3&4` 仍是两行（没有被折成 `\c`）；`\$5`、行内代码、非公式仍是字面。
+  - 开发窗口（`tmp/math-test/sample-escape.md`）分栏预览截图 `tmp/math-test/escape-fixed.png`：
+    三条列表公式都显示为 `a_0 + a_1 + a_2 + ⋯ + a_n`，`½ + √3` 与两个矩阵正常，无 KaTeX 报错。
+- 版本与打包（v1.2.2）：`package.json` / `package-lock.json` 升到 `1.2.2`，Android
+  `versionCode 14` / `versionName "1.2.2"`；README、`docs/项目说明.md` 产物表、`Agent.md`
+  版本表同步。
+- 顺带：远端 README 里「## 插件 / 这个仓库会放插件」的占位改成正式小节并恢复欢迎页截图，
+  链接统一指向 moread-plugin-and-themepacks。
+
 
 

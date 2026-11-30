@@ -115,7 +115,7 @@ Theme packs can carry script buttons and CSS: importing asks for confirmation, a
 
 ## 12. Importing Word and exporting PDF
 
-PDF export is built in; the sample plugin `moread-office` adds Word import and demonstrates an export command on both platforms.
+PDF export is built in; the [moread-office sample plugin](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-office) adds Word import and demonstrates an export command on both platforms.
 
 - **Import Word** — **More → Import Word document… (导入 Word 文档…)** or the same button on the welcome page → pick a `.docx` / `.docm` file → it is converted to Markdown and opened as a **new document**. The original file and the current document are untouched; press `Ctrl+S` to keep the result.
   - Headings, bold/italic/strikethrough, monospace runs, lists, quotes and simple tables are converted. Images and footnotes are skipped and reported when the import finishes.

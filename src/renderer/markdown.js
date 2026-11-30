@@ -86,9 +86,56 @@ const escapeHtml = (value) =>
 /* Math                                                                        */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Formulas often arrive with doubled backslashes (`\\cdots`, `\\frac`) because
+ * they were written for, or copied out of, a tool that escapes backslashes.
+ * KaTeX reads `\\` as a line break, so `\\cdots` renders as a break followed by
+ * the italic letters "cdots". Collapsing `\\` runs is only safe when the result
+ * still parses, so the candidate is validated first: real TeX line breaks
+ * (`a\\c` in a dense matrix, `\\[2mm]`) keep their meaning, because `\c` does
+ * not parse as a command and the raw source wins.
+ */
+const mathEscapeCache = new Map();
+
+function collapseDoubleEscapedCommands(tex) {
+  return tex.replace(/(\\+)([A-Za-z]{2,})/g, (match, slashes, letters) =>
+    slashes.length < 2 ? match : "\\".repeat(Math.floor(slashes.length / 2)) + letters
+  );
+}
+
+function mathSourceForRender(content, displayMode) {
+  const tex = String(content ?? "");
+  if (!tex.includes("\\\\")) return tex;
+  const cached = mathEscapeCache.get(tex);
+  if (cached !== undefined) return cached;
+
+  let resolved = tex;
+  const collapsed = collapseDoubleEscapedCommands(tex);
+  if (collapsed !== tex) {
+    try {
+      katex.renderToString(collapsed, {
+        displayMode,
+        throwOnError: true,
+        strict: "ignore",
+        trust: false,
+        output: "htmlAndMathml",
+        maxSize: 60,
+        maxExpand: 1000
+      });
+      resolved = collapsed;
+    } catch {
+      resolved = tex;
+    }
+  }
+  if (mathEscapeCache.size > 500) mathEscapeCache.clear();
+  mathEscapeCache.set(tex, resolved);
+  return resolved;
+}
+
 function renderMath(content, displayMode) {
+  const tex = mathSourceForRender(content, displayMode);
   try {
-    return katex.renderToString(content, {
+    return katex.renderToString(tex, {
       displayMode,
       throwOnError: false,
       strict: "ignore",
@@ -640,7 +687,7 @@ export function checkMath(content) {
 }
 
 function renderMathStrict(content) {
-  return katex.renderToString(content, {
+  return katex.renderToString(mathSourceForRender(content, false), {
     displayMode: false,
     throwOnError: true,
     strict: "ignore",

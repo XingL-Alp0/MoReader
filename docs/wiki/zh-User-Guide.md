@@ -113,7 +113,7 @@
 
 ## 12. 导入 Word 与导出 PDF
 
-内置能力支持导出 PDF；示例插件 `moread-office` 增加了 Word 导入，并演示导出命令（桌面和 Android 通用）。
+内置能力支持导出 PDF；[示例插件 moread-office](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-office) 增加了 Word 导入，并演示导出命令（桌面和 Android 通用）。
 
 - **导入 Word**：「更多 → 导入 Word 文档…」或欢迎页的同一按钮 → 选择 `.docx` / `.docm` → 转换成 Markdown 并作为**新文档**打开。原文件与当前文档不受影响，需要保存时按 `Ctrl+S`。
   - 支持标题、粗体/斜体/删除线、等宽字体、列表、引用、简单表格；图片与脚注不导入，完成后会提示。

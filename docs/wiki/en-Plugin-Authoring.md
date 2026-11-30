@@ -120,7 +120,7 @@ Execution environment:
 - Like the entry script, it is **not sandboxed**: same privileges as the app, so only enable trusted sources; installs are rejected when `renderer` is missing or bigger than 512 KB
 - Android supports it too (runs in the renderer, no `require`)
 
-Sample: `plugins/moread-en/` uses `ui.js` to translate the interface into English and ships menu commands to switch back.
+Sample: [`moread-en`](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-en) uses `ui.js` to translate the interface into English and ships menu commands to switch back.
 
 ## 4. Custom Markdown elements
 
@@ -275,14 +275,14 @@ File/format APIs available to commands:
 
 Word import covers headings (Heading 1–6 / Title / Subtitle), bold/italic/strikethrough, monospace runs, lists (normalised to `-`), quotes and simple tables. Images, footnotes and field codes are skipped and reported in `warnings`. Legacy `.doc` must be saved as `.docx` first.
 
-The sample plugin `plugins/moread-office/` demonstrates all three groups (import Word, export PDF, insert divider) on desktop and Android; copy it as a starting point.
+The sample plugin [`moread-office`](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-office) demonstrates all three groups (import Word, export PDF, insert divider) on desktop and Android; copy it as a starting point.
 
 ## 7. Install, uninstall and debug
 
 ### Install
 
 - **Zip package (recommended)** — ZIP the plugin folder; `plugin.json` may be at the archive root or inside a single top-level folder. Use **Settings → Plugins → Install plugin (.zip)**. The plugin is installed into user data (app-private storage on Android) and can then be enabled, disabled or uninstalled. Installing the same id asks to overwrite, which updates it.
-  - Build the package with `npm run pack:plugin -- plugins/<folder>`; the result is `release/<id>-<version>.zip`
+  - Build the package in the [plugins repository](https://github.com/XingL-Alp0/moread-plugin-and-themepacks) with `powershell -File scripts/pack-plugin.ps1 Plugin/<folder>`; the result is `Plugin/<id>/Release/<id>-<version>.zip`
 - **Manual install (desktop only)** — copy the folder into `plugins/` (app or user data).
 
 ### Manage
@@ -321,8 +321,8 @@ Android has no Node process; a renderer-side host manages plugins and exposes th
 ## 10. Packaging and publishing
 
 ```bash
-npm run pack:plugin -- plugins/moread-office
-# → release/moread-office-1.1.0.zip
+powershell -File scripts/pack-plugin.ps1 Plugin/moread-office
+# → Plugin/moread-office/Release/moread-office-1.1.0.zip
 ```
 
 A publishable package usually contains:

@@ -120,7 +120,7 @@ module.exports = {
 - 与入口脚本一样**不做沙箱**：脚本与应用同权限，只启用可信来源；`renderer` 缺失或超过 512 KB 时安装会被拒绝
 - Android 同样支持（在渲染层执行，没有 `require`）
 
-示例：`plugins/moread-en/` 用 `ui.js` 把界面翻译成英文，并提供切回中文的菜单命令。
+示例：[`moread-en`](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-en) 用 `ui.js` 把界面翻译成英文，并提供切回中文的菜单命令。
 
 ## 4. Markdown 自定义元素
 
@@ -275,14 +275,14 @@ app.toast("操作完成");
 
 Word 导入覆盖标题（Heading 1–6 / Title / Subtitle）、粗体/斜体/删除线/等宽字体、列表（统一 `-`）、引用与简单表格；图片、脚注、域代码不导入，会在 `warnings` 里说明。旧版 `.doc` 需先在 Word 里另存为 `.docx`。
 
-示例插件 `plugins/moread-office/` 同时演示导入（Word）、导出（PDF）和工具三类命令，桌面与 Android 通用，可复制改写。
+示例插件 [`moread-office`](https://github.com/XingL-Alp0/moread-plugin-and-themepacks/tree/main/Plugin/moread-office) 同时演示导入（Word）、导出（PDF）和工具三类命令，桌面与 Android 通用，可复制改写。
 
 ## 7. 安装、卸载与调试
 
 ### 安装
 
 - **插件包（推荐）**：把插件目录打成 ZIP——`plugin.json` 可以在压缩包根目录，也可以只套一层插件文件夹。打开「设置 → 插件管理 → 安装插件（.zip）」选择压缩包。插件装到用户数据目录（Android 为应用私有目录），之后能启用、停用或卸载；再次安装同 `id` 会提示覆盖，相当于更新。
-  - 打包：`npm run pack:plugin -- plugins/<插件目录>`，产物在 `release/<id>-<version>.zip`
+  - 打包：在[发布仓库](https://github.com/XingL-Alp0/moread-plugin-and-themepacks)执行 `powershell -File scripts/pack-plugin.ps1 Plugin/<插件目录>`，产物写入 `Plugin/<id>/Release/<id>-<version>.zip`
 - **手工安装（仅桌面）**：把目录复制到 `plugins/`（应用目录或用户数据目录）。
 
 ### 管理
@@ -321,8 +321,8 @@ Android 没有 Node 进程，插件由渲染层宿主管理，对插件作者暴
 ## 10. 打包与发布
 
 ```bash
-npm run pack:plugin -- plugins/moread-office
-# → release/moread-office-1.1.0.zip
+powershell -File scripts/pack-plugin.ps1 Plugin/moread-office
+# → Plugin/moread-office/Release/moread-office-1.1.0.zip
 ```
 
 发布包建议包含：
