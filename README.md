@@ -2,7 +2,8 @@
 
 一款专注、安静的 Markdown 阅读与编辑器。纯文本存储，不锁定格式。
 
-![墨阅欢迎页](docs/screenshots/welcome.png)
+## 插件
+https://github.com/XingL-Alp0/moread-plugin-and-themepacks 这个仓库会放插件
 
 ## 功能
 
